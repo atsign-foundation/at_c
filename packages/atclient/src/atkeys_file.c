@@ -133,8 +133,9 @@ int atclient_atkeys_file_from_string(atclient_atkeys_file *atkeys_file, const ch
   }
 
   cJSON *aes_pkam_public_key = cJSON_GetObjectItem(root, ATCLIENT_ATKEYS_FILE_DEFAULT_PUBLIC_KEY_JSON_KEY);
-  if (aes_pkam_public_key == NULL) {
+  if (!cJSON_IsString(aes_pkam_public_key) || aes_pkam_public_key->valuestring == NULL) {
     atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR, "Failed to read aesPkamPublicKey from JSON\n");
+    ret = 1; // not what the last field's setter returned
     goto exit;
   }
 
@@ -145,8 +146,9 @@ int atclient_atkeys_file_from_string(atclient_atkeys_file *atkeys_file, const ch
   }
 
   cJSON *aes_pkam_private_key = cJSON_GetObjectItem(root, ATCLIENT_ATKEYS_FILE_DEFAULT_PRIVATE_KEY_JSON_KEY);
-  if (aes_pkam_private_key == NULL) {
+  if (!cJSON_IsString(aes_pkam_private_key) || aes_pkam_private_key->valuestring == NULL) {
     atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR, "Failed to read aesPkamPrivateKey from JSON\n");
+    ret = 1; // not what the last field's setter returned
     goto exit;
   }
   if ((ret = set_aes_pkam_private_key_str(atkeys_file, aes_pkam_private_key->valuestring,
@@ -157,8 +159,9 @@ int atclient_atkeys_file_from_string(atclient_atkeys_file *atkeys_file, const ch
 
   cJSON *aes_encrypt_public_key =
       cJSON_GetObjectItem(root, ATCLIENT_ATKEYS_FILE_DEFAULT_ENCRYPTION_PUBLIC_KEY_JSON_KEY);
-  if (aes_encrypt_public_key == NULL) {
+  if (!cJSON_IsString(aes_encrypt_public_key) || aes_encrypt_public_key->valuestring == NULL) {
     atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR, "Failed to read aesEncryptPublicKey from JSON\n");
+    ret = 1; // not what the last field's setter returned
     goto exit;
   }
   if ((ret = set_aes_encrypt_public_key_str(atkeys_file, aes_encrypt_public_key->valuestring,
@@ -169,8 +172,9 @@ int atclient_atkeys_file_from_string(atclient_atkeys_file *atkeys_file, const ch
 
   cJSON *aes_encrypt_private_key =
       cJSON_GetObjectItem(root, ATCLIENT_ATKEYS_FILE_DEFAULT_ENCRYPTION_PRIVATE_KEY_JSON_KEY);
-  if (aes_encrypt_private_key == NULL) {
+  if (!cJSON_IsString(aes_encrypt_private_key) || aes_encrypt_private_key->valuestring == NULL) {
     atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR, "Failed to read aesEncryptPrivateKey from JSON\n");
+    ret = 1; // not what the last field's setter returned
     goto exit;
   }
   if ((ret = set_aes_encrypt_private_key_str(atkeys_file, aes_encrypt_private_key->valuestring,
@@ -180,8 +184,9 @@ int atclient_atkeys_file_from_string(atclient_atkeys_file *atkeys_file, const ch
   }
 
   cJSON *self_encryption_key = cJSON_GetObjectItem(root, ATCLIENT_ATKEYS_FILE_DEFAULT_SELF_ENCRYPTION_KEY_JSON_KEY);
-  if (self_encryption_key == NULL) {
+  if (!cJSON_IsString(self_encryption_key) || self_encryption_key->valuestring == NULL) {
     atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR, "Failed to read selfEncryptionKey from JSON\n");
+    ret = 1; // not what the last field's setter returned
     goto exit;
   }
   if ((ret = set_self_encryption_key_str(atkeys_file, self_encryption_key->valuestring,
@@ -190,8 +195,10 @@ int atclient_atkeys_file_from_string(atclient_atkeys_file *atkeys_file, const ch
     goto exit;
   }
 
+  // The two APKAM fields are optional, and a file written by the Dart SDK for keys with no enrollment has them as
+  // null: both are read only when they hold a string
   cJSON *apkam_symmetric_key = cJSON_GetObjectItem(root, ATCLIENT_ATKEYS_FILE_APKAM_SYMMETRIC_KEY_JSON_KEY);
-  if (apkam_symmetric_key != NULL) {
+  if (cJSON_IsString(apkam_symmetric_key) && apkam_symmetric_key->valuestring != NULL) {
     if ((ret = set_apkam_symmetric_key_str(atkeys_file, apkam_symmetric_key->valuestring,
                                            strlen(apkam_symmetric_key->valuestring))) != 0) {
       atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR, "set_apkam_symmetric_key_str: %d\n", ret);
@@ -200,7 +207,7 @@ int atclient_atkeys_file_from_string(atclient_atkeys_file *atkeys_file, const ch
   }
 
   cJSON *enrollment_id = cJSON_GetObjectItem(root, ATCLIENT_ATKEYS_FILE_APKAM_ENROLLMENT_ID_JSON_KEY);
-  if (enrollment_id != NULL) {
+  if (cJSON_IsString(enrollment_id) && enrollment_id->valuestring != NULL) {
     if ((ret = set_enrollment_id_str(atkeys_file, enrollment_id->valuestring, strlen(enrollment_id->valuestring))) !=
         0) {
       atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR, "set_enrollment_id_str: %d\n", ret);
