@@ -115,7 +115,7 @@ int atclient_connection_connect(atclient_connection *ctx, const char *host, cons
   // the existing functions which expect stack allocated memory
   // all callers of this function should support dynamic memory allocations
   // to ensure we are able to read the result in full
-  // the atclient_tls_socket_read function has a built in limit
+  // atclient_tls_socket_read returns no line longer than ATCLIENT_SOCKET_READ_MAX_LEN
   unsigned char *buf1;
   size_t n1;
   ret = atclient_tls_socket_read(&ctx->_socket, &buf1, &n1, atclient_socket_read_until_char('@'));
@@ -386,7 +386,7 @@ int atclient_connection_send(atclient_connection *ctx, const unsigned char *src,
   // the existing functions which expect stack allocated memory
   // all callers of this function should support dynamic memory allocations
   // to ensure we are able to read the result in full
-  // the atclient_tls_socket_read function has a built in limit
+  // atclient_tls_socket_read returns no line longer than ATCLIENT_SOCKET_READ_MAX_LEN
   unsigned char *read_buf;
   size_t read_n;
   ret = atclient_tls_socket_read(&ctx->_socket, &read_buf, &read_n, atclient_socket_read_until_char('\n'));

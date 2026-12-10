@@ -8,6 +8,7 @@
 #include "atclient/cacerts.h"
 #include "atclient/constants.h"
 #include "atclient/socket_mbedtls.h"
+#include "atclient/socket_read_line.h"
 #include "atlogger/atlogger.h"
 #include "mbedtls/error.h"
 #include "mbedtls/net_sockets.h"
@@ -20,16 +21,6 @@
 #endif
 
 #define TAG "atclient_socket_mbedtls"
-
-#ifndef SIZE_T_MAX
-#define SIZE_T_MAX (size_t) - 1
-#endif
-// must be less than the maximum for a positive int
-// otherwise read_num_bytes may have undefined behavior
-#define READ_BLOCK_LEN 4096
-
-// I think the -1 is unnecessary but better safe than sorry
-#define MAX_READ_BLOCKS (SIZE_T_MAX / READ_BLOCK_LEN - 1)
 
 // Hey fellow engineer, if you want to understand this file, you better have this link on hand:
 // https://mbed-tls.readthedocs.io/projects/api/en/v3.6.1/api/file/ssl_8h
@@ -278,87 +269,39 @@ int atclient_tls_socket_read(struct atclient_tls_socket *socket, unsigned char *
   }
 }
 
+// Reads one byte for atclient_socket_read_line, which reads byte by byte so as never to read past the end of a line
+// and into the next message
+static int read_byte(void *ctx, unsigned char *byte) {
+  struct atclient_tls_socket *socket = ctx;
+  int ret = mbedtls_ssl_read(&socket->ssl, byte, 1);
+  if (ret > 0) {
+    return 1;
+  }
+  atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_DEBUG, "Socket read error: -%#x\n", -ret);
+  switch (ret) {
+  case 0:                                 // connection is closed
+  case MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY: // connection is closed
+    atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR, "Socket closed while reading: %d\n", ret);
+    return MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY; // ensure ret val is not 0
+  case MBEDTLS_ERR_SSL_WANT_READ:             // handshake incomplete
+  case MBEDTLS_ERR_SSL_WANT_WRITE:            // handshake incomplete
+  case MBEDTLS_ERR_SSL_ASYNC_IN_PROGRESS:     // async operation in progress
+  case MBEDTLS_ERR_SSL_CRYPTO_IN_PROGRESS:    // crypto operation in progress
+    return 0;                                 // async error, we need to try again
+  case MBEDTLS_ERR_SSL_TIMEOUT:
+    return ATCLIENT_SSL_TIMEOUT_EXITCODE;
+  default: { // unexpected errors while reading
+    char strerr[512];
+    mbedtls_strerror(ret, strerr, 512);
+    atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR, "%s\n", strerr);
+    return ret;
+  }
+  }
+}
+
 int atclient_tls_socket_read_until_char(struct atclient_tls_socket *socket, unsigned char **value, size_t *value_len,
                                         char until_char) {
   // Assume params have been validated by socket_read
-  int ret;
-  unsigned char *recv = NULL;
-  size_t blocks = 0; // number of allocated blocks
-
-  do {
-    size_t offset = READ_BLOCK_LEN * blocks; // offset to current block
-    // Allocate memory
-    unsigned char *temp = realloc(recv, sizeof(unsigned char) * (offset + READ_BLOCK_LEN));
-    if (temp == NULL) {
-      atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR, "Failed to allocate receive buffer\n");
-      if (recv != NULL) {
-        free(recv);
-      }
-      return 1;
-    }
-    recv = temp; // once we ensure realloc was successful we set recv to the new memory
-
-    // Read into current block
-    size_t pos = 0; // position in current block
-    do {
-      // When reading to a character we must read byte by byte to prevent
-      // over reading and risk corrupting the next message
-      // do not change the 1 without consulting the code below
-      ret = mbedtls_ssl_read(&socket->ssl, recv + offset + pos, 1);
-      if (ret > 0) {
-        if (until_char == *(recv + offset + pos)) { // check if this is the char we need
-          if (value != NULL) {
-            *value = recv;
-          } else {
-            free(recv);
-          }
-          if (value_len != NULL) {
-            *value_len = offset + pos + 1;
-          }
-          // The only return where recv should not be freed
-          return 0;
-        }
-        pos += ret; // successful read, increment position
-        continue;   // continue if not found char yet
-      }
-      // handle non-happy path
-      atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_DEBUG, "Socket read error: -%#x\n", -ret);
-      switch (ret) {
-      case 0:                                 // connection is closed
-      case MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY: // connection is closed
-        atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR, "Socket closed while reading: %d\n", ret);
-        ret = MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY; // ensure ret val is not 0
-        free(recv);
-        return ret;
-      case MBEDTLS_ERR_SSL_WANT_READ:          // handshake incomplete
-      case MBEDTLS_ERR_SSL_WANT_WRITE:         // handshake incomplete
-      case MBEDTLS_ERR_SSL_ASYNC_IN_PROGRESS:  // async operation in progress
-      case MBEDTLS_ERR_SSL_CRYPTO_IN_PROGRESS: // crypto operation in progress
-                                               // async error, we need to try again
-        break;
-      case MBEDTLS_ERR_SSL_TIMEOUT:
-        free(recv);
-        return ATCLIENT_SSL_TIMEOUT_EXITCODE;
-        break;
-        // unexpected errors while reading
-      default:
-        if (ret > 0) {
-          atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR, "Unexpected read value %d\n", ret);
-        } else {
-          char strerr[512];
-          mbedtls_strerror(ret, strerr, 512);
-          atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR, "%s\n", strerr);
-        }
-        free(recv);
-        return ret;
-      } // don't put anything after switch without checking it first
-    } while (pos < READ_BLOCK_LEN);
-    blocks++;
-  } while (blocks < MAX_READ_BLOCKS);
-  // We should only arrive at this point if we max out blocks
-  // Every other code path should return early
-  atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR, "Failed to read within the maximum allowed number of read blocks\n");
-  free(recv);
-  return 1;
+  return atclient_socket_read_line(read_byte, socket, until_char, ATCLIENT_SOCKET_READ_MAX_LEN, value, value_len);
 }
 #endif
