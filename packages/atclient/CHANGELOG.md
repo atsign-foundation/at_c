@@ -1,3 +1,19 @@
+## 0.4.5
+
+- fix: the client holds no line from the atServer longer than
+  `ATCLIENT_SOCKET_READ_MAX_LEN` bytes: 10240000 by default, the most an
+  atServer accepts, and settable at build time
+  (`-DATCLIENT_SOCKET_READ_MAX_LEN=65536`) for a device short of memory.
+  Until now a line was read whatever its length, until memory ran out. A
+  longer line is read to its end and dropped, and the read fails with the
+  new `ATCLIENT_ERR_LINE_TOO_LONG`: the connection is at the start of the
+  next line and can still be used. A line with no end is given up on after
+  four times the limit, and the read fails with the new
+  `ATCLIENT_ERR_LINE_UNENDING`: that connection must be closed (#745)
+- fix: a line there is no memory to hold is read to its end and dropped
+  in the same way. The read used to fail part-way through the line, and
+  the next read returned the rest of it as if it were a message
+
 ## 0.4.4
 
 - build(deps): Bump MbedTLS to 3.6.8
