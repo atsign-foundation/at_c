@@ -21,6 +21,8 @@
   `atclient_monitor_read` close their connection when a read fails, unless
   the line was dropped as too long. A monitor read that times out before a
   line starts is still an empty message
+- fix: the message of an `atclient_monitor_read` whose line could not be
+  parsed can be passed to `atclient_monitor_message_free`
 
 ## 0.4.4
 

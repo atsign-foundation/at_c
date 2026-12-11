@@ -164,6 +164,12 @@ int main(void) {
   check("and the next line is read whole", ret == 0 && is_data(&message, "ok"));
   atclient_monitor_message_free(&message);
 
+  srv_send("a line with no colon\n", (size_t)-1);
+  ret = monitor_read(&message);
+  check("A line that cannot be parsed fails the read", ret != 0);
+  check("and leaves no message to free", message.atserver_message == NULL);
+  atclient_monitor_message_free(&message);
+
   atclient_free(&monitor);
   atclient_free(&worker);
   if (failures > 0) {

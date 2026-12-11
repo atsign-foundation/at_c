@@ -149,6 +149,7 @@ int atclient_monitor_read(atclient *monitor_conn, atclient *atclient, atclient_m
       atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_DEBUG, "Failed to parse atserver message\n");
       free(buffer);
       free(message->atserver_message);
+      message->atserver_message = NULL;
       return 1;
     }
     memcpy(message->atserver_message, &temp_message, sizeof(struct atserver_message));
