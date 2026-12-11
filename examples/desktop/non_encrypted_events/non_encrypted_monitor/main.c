@@ -1,6 +1,8 @@
 #include <atlogger/atlogger.h>
 #include <atclient/atclient.h>
+#include <atclient/constants.h>
 #include <atclient/monitor.h>
+#include <unistd.h>
 
 #define ATSIGN "@12alpaca"
 #define KEYS_PATH "/home/jeremy/.atsign/keys/@12alpaca_key.atKeys"
@@ -46,6 +48,15 @@ int main() {
     atclient_monitor_message_init(&message);
 
     ret = atclient_monitor_read(&monitor_client, &main_client, &message, NULL);
+
+    if(message.type == ATCLIENT_MONITOR_ERROR_READ && message.error_read.error_code != ATCLIENT_ERR_LINE_TOO_LONG) {
+      // the monitor connection has been closed: connect it again
+      sleep(1);
+      if(atclient_monitor_pkam_authenticate(&monitor_client, ATSIGN, &atkeys, NULL) != 0 ||
+         atclient_monitor_start(&monitor_client, ".*") != 0) {
+        atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR, "Failed to reconnect the monitor\n");
+      }
+    }
 
     if(message.type == ATCLIENT_MONITOR_MESSAGE_TYPE_NOTIFICATION) {
       if (atclient_atnotification_is_value_initialized(message.notification)) {

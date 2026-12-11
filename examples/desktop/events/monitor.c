@@ -68,6 +68,14 @@ int main(int argc, char *argv[]) {
     ret = atclient_monitor_read(&monitor_conn, &atclient2, &message, NULL);
     if (ret != 0) {
       atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR, "Failed to read monitor message: %d\n", ret);
+      if (message.type == ATCLIENT_MONITOR_ERROR_READ && message.error_read.error_code != ATCLIENT_ERR_LINE_TOO_LONG) {
+        // the monitor connection has been closed: connect it again
+        sleep(1);
+        if (atclient_monitor_pkam_authenticate(&monitor_conn, atsign, &atkeys, NULL) != 0 ||
+            atclient_monitor_start(&monitor_conn, ".*") != 0) {
+          atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR, "Failed to reconnect the monitor\n");
+        }
+      }
       continue;
     }
 
