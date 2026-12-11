@@ -17,6 +17,8 @@
   fails with `ATCLIENT_ERR_LINE_UNENDING`: that connection must be closed
 - fix: `atclient_connection_read` returns the reply it read, without its
   prompt and null terminated, and takes a NULL `value_len` as documented
+- fix: `atclient_connection_send` closes its connection when reading the
+  reply fails, unless the reply was dropped as too long
 
 ## 0.4.4
 

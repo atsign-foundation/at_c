@@ -392,6 +392,10 @@ int atclient_connection_send(atclient_connection *ctx, const unsigned char *src,
   ret = atclient_tls_socket_read(&ctx->_socket, &read_buf, &read_n, atclient_socket_read_until_char('\n'));
   if (ret != 0) {
     atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR, "Failed to read from the connection\n");
+    if (ret != ATCLIENT_ERR_LINE_TOO_LONG) {
+      // NOTE: a connection whose read failed takes no further command
+      atclient_connection_disconnect(ctx);
+    }
     goto exit;
   }
 
