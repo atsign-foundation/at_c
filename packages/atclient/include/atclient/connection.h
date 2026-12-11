@@ -76,15 +76,13 @@ void atclient_connection_free(atclient_connection *ctx);
 int atclient_connection_connect(atclient_connection *ctx, const char *host, const uint16_t port);
 
 /**
- * @brief Reads data from the connection
+ * @brief Reads one reply from the connection
  *
  * @param ctx the connection initialized and connected using atclient_connection_init and atclient_connection_connect
- * @param value a double pointer that will be allocated by the function to the data read, assumed to be non-null and a
- * null pointer
- * @param value_len the length of the data read, will be set by the function, setting this to NULL will skip setting the
- * length
- * @param value_max_len the maximum length of the data to read, setting this to 0 means no limit
- * @return int 0 on success
+ * @param value set to the reply, without the prompt before it and null terminated, which the caller must free. Assumed
+ * to be non-null and a null pointer
+ * @param value_len set to the length of the reply, counting its null terminator. May be NULL
+ * @return int 0 on success. A read that fails with anything other than ATCLIENT_ERR_LINE_TOO_LONG closes the connection
  */
 int atclient_connection_read(atclient_connection *ctx, unsigned char **value, size_t *value_len);
 
@@ -107,7 +105,8 @@ int atclient_connection_write(atclient_connection *ctx, const unsigned char *val
  * @param recv the buffer to receive data
  * @param recv_size the length of the buffer to receive data
  * @param recv_len the length of the data received (output)
- * @return int 0 on success, otherwise error
+ * @return int 0 on success, otherwise error. A read of the reply that fails with anything other than
+ * ATCLIENT_ERR_LINE_TOO_LONG closes the connection
  *
  * @note if recv is NULL, then this function will skip reading the response
  */

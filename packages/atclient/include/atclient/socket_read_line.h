@@ -14,7 +14,8 @@ extern "C" {
  * @param byte Where to put the byte
  *
  * @return 1 when a byte was read, 0 when there is none yet and the read should be tried again, and any other value
- * when the read failed: atclient_socket_read_line stops and returns that value
+ * when the read failed: atclient_socket_read_line stops, and returns that value if no byte of the line had been read,
+ * ATCLIENT_ERR_LINE_UNENDING otherwise
  */
 typedef int (*atclient_socket_read_byte_fn)(void *ctx, unsigned char *byte);
 
