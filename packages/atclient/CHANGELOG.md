@@ -8,8 +8,8 @@
   longer line is read to its end and dropped, and the read fails with the
   new `ATCLIENT_ERR_LINE_TOO_LONG`: the connection is at the start of the
   next line and can still be used. A line with no end is given up on after
-  four times the limit, and the read fails with the new
-  `ATCLIENT_ERR_LINE_UNENDING`: that connection must be closed (#745)
+  four times the limit: the read fails with the new
+  `ATCLIENT_ERR_LINE_UNENDING` and the connection is closed (#745)
 - fix: a line there is no memory to hold is read to its end and dropped
   in the same way. The read used to fail part-way through the line, and
   the next read returned the rest of it as if it were a message

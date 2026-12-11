@@ -82,7 +82,8 @@ int atclient_connection_connect(atclient_connection *ctx, const char *host, cons
  * @param value set to the reply, without the prompt before it and null terminated, which the caller must free. Assumed
  * to be non-null and a null pointer
  * @param value_len set to the length of the reply, counting its null terminator. May be NULL
- * @return int 0 on success. A read that fails with anything other than ATCLIENT_ERR_LINE_TOO_LONG closes the connection
+ * @return int 0 on success, otherwise error. A read of the reply that fails with anything other than
+ * ATCLIENT_ERR_LINE_TOO_LONG closes the connection
  */
 int atclient_connection_read(atclient_connection *ctx, unsigned char **value, size_t *value_len);
 
