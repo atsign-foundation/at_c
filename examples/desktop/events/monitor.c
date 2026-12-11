@@ -36,6 +36,7 @@ int main(int argc, char *argv[]) {
   atclient_monitor_init(&monitor_conn);
 
   atclient_monitor_message message;
+  atclient_monitor_message_init(&message);
 
   if ((ret = get_atsign_input(argc, argv, &atsign)) != 0) {
     atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR, "Failed to get atsign input (Example: \'./monitor -a @bob\')\n");
@@ -64,6 +65,8 @@ int main(int argc, char *argv[]) {
 
   atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_DEBUG, "Starting main monitor loop...\n");
   while (true) {
+    atclient_monitor_message_free(&message);
+    atclient_monitor_message_init(&message);
 
     ret = atclient_monitor_read(&monitor_conn, &atclient2, &message, NULL);
     if (ret != 0) {
