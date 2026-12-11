@@ -142,7 +142,7 @@ int main(void) {
 
   srv_send("@alice@data:cut sho");
   value = NULL;
-  check("A read that fails otherwise fails", atclient_connection_read(&conn, &value, NULL) != 0);
+  check("A read that times out fails", atclient_connection_read(&conn, &value, NULL) != 0);
   check("and closes the connection", !srv_open);
 
   atclient_connection_free(&conn);
