@@ -4,14 +4,18 @@
 // never pulls that object out of the atclient library.
 #include <atclient/connection.h>
 #include <atclient/connection_hooks.h>
+#include <atclient/constants.h>
 #include <atclient/socket.h>
 #include <atlogger/atlogger.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 static const char *rx; // sent by the atServer, not yet read by the client
 static size_t rx_len;
+static bool srv_open;
+static bool too_long; // the next reply is longer than the client holds
 
 static void srv_send(const char *text) {
   rx = text;
@@ -32,12 +36,14 @@ int atclient_tls_socket_configure(struct atclient_tls_socket *socket, unsigned c
 }
 int atclient_tls_socket_disconnect(struct atclient_tls_socket *socket) {
   (void)socket;
+  srv_open = false;
   return 0;
 }
 int atclient_tls_socket_connect(struct atclient_tls_socket *socket, const char *host, const uint16_t port) {
   (void)socket;
   (void)host;
   (void)port;
+  srv_open = true;
   srv_send("@");
   return 0;
 }
@@ -55,6 +61,12 @@ int atclient_tls_socket_read(struct atclient_tls_socket *socket, unsigned char *
     return ATCLIENT_SSL_TIMEOUT_EXITCODE;
   }
   size_t n = (size_t)(end - rx) + 1;
+  if (too_long) {
+    too_long = false;
+    rx += n;
+    rx_len -= n;
+    return ATCLIENT_ERR_LINE_TOO_LONG;
+  }
   if (value != NULL) {
     *value = malloc(n);
     if (*value == NULL) {
@@ -71,9 +83,11 @@ int atclient_tls_socket_read(struct atclient_tls_socket *socket, unsigned char *
 }
 
 static size_t post_read_recv_size = 0;
+static size_t post_read_recv_len = 0;
 
 static int post_read(atclient_connection_hook_params *params) {
   post_read_recv_size = params->recv_size;
+  post_read_recv_len = params->recv_len != NULL ? *params->recv_len : 0;
   return 0;
 }
 
@@ -113,7 +127,23 @@ int main(void) {
   check("A reply can be read without asking for its length",
         ret == 0 && value != NULL && strcmp((char *)value, "data:world") == 0);
   check("The post-read hook is given the reply's length", post_read_recv_size == strlen("data:world") + 1);
+  check("and somewhere that holds it", post_read_recv_len == strlen("data:world") + 1);
   free(value);
+
+  srv_send("@alice@data:dropped\n@alice@data:after\n");
+  too_long = true;
+  value = NULL;
+  check("A reply dropped as too long fails the read as too long",
+        atclient_connection_read(&conn, &value, NULL) == ATCLIENT_ERR_LINE_TOO_LONG);
+  check("and leaves the connection open", srv_open);
+  ret = atclient_connection_read(&conn, &value, NULL);
+  check("and the next reply is read whole", ret == 0 && value != NULL && strcmp((char *)value, "data:after") == 0);
+  free(value);
+
+  srv_send("@alice@data:cut sho");
+  value = NULL;
+  check("A read that fails otherwise fails", atclient_connection_read(&conn, &value, NULL) != 0);
+  check("and closes the connection", !srv_open);
 
   atclient_connection_free(&conn);
   if (failures > 0) {
