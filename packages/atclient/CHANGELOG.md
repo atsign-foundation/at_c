@@ -15,6 +15,8 @@
   the next read returned the rest of it as if it were a message
 - fix: a read that fails part-way through a line, a timeout included,
   fails with `ATCLIENT_ERR_LINE_UNENDING`: that connection must be closed
+- fix: `atclient_connection_read` returns the reply it read, without its
+  prompt and null terminated, and takes a NULL `value_len` as documented
 
 ## 0.4.4
 
