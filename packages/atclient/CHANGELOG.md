@@ -13,6 +13,8 @@
 - fix: a line there is no memory to hold is read to its end and dropped
   in the same way. The read used to fail part-way through the line, and
   the next read returned the rest of it as if it were a message
+- fix: a read that fails part-way through a line, a timeout included,
+  fails with `ATCLIENT_ERR_LINE_UNENDING`: that connection must be closed
 
 ## 0.4.4
 

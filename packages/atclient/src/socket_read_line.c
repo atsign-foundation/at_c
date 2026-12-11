@@ -28,6 +28,11 @@ int atclient_socket_read_line(atclient_socket_read_byte_fn read_byte, void *ctx,
     }
     if (ret != 1) {
       free(recv);
+      if (len > 0) {
+        atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR,
+                     "A read failed (%d) after %zu bytes of a line: the connection must be closed\n", ret, len);
+        return ATCLIENT_ERR_LINE_UNENDING;
+      }
       return ret;
     }
 
