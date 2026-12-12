@@ -124,9 +124,9 @@ static void a_line_with_no_end_is_given_up_on(void) {
   free(bytes);
 }
 
-static void a_failed_read_is_passed_on(void) {
-  // within the limit, and while dropping
-  const size_t lengths[] = {0, 5000, MAX_LEN + 5000};
+static void a_failed_read_fails_the_line_read(void) {
+  // before the line starts, part-way through it, and while dropping
+  const size_t lengths[] = {0, 1, 5000, MAX_LEN + 5000};
   for (size_t i = 0; i < sizeof(lengths) / sizeof(lengths[0]); i++) {
     unsigned char *bytes = malloc(lengths[i] + 1);
     if (bytes == NULL) {
@@ -137,7 +137,12 @@ static void a_failed_read_is_passed_on(void) {
     unsigned char *value = NULL;
     size_t value_len = 0;
     int ret = atclient_socket_read_line(script_read_byte, &s, '\n', MAX_LEN, &value, &value_len);
-    check("What the connection's read fails with is what the line read fails with", ret == TIMED_OUT);
+    if (lengths[i] == 0) {
+      check("A read failing before the line starts fails with what the connection's read failed with",
+            ret == TIMED_OUT);
+    } else {
+      check("A read failing part-way through a line fails as unending", ret == ATCLIENT_ERR_LINE_UNENDING);
+    }
     check("A failed read returns no line", value == NULL && value_len == 0);
     free(bytes);
   }
@@ -162,7 +167,7 @@ int main(void) {
   lengths_around_the_block_size_and_the_limit();
   a_line_over_the_limit_is_dropped_and_the_next_line_is_read();
   a_line_with_no_end_is_given_up_on();
-  a_failed_read_is_passed_on();
+  a_failed_read_fails_the_line_read();
   a_line_can_be_read_and_thrown_away();
   the_default_limit_is_the_atservers();
   if (failures > 0) {

@@ -8,11 +8,21 @@
   longer line is read to its end and dropped, and the read fails with the
   new `ATCLIENT_ERR_LINE_TOO_LONG`: the connection is at the start of the
   next line and can still be used. A line with no end is given up on after
-  four times the limit, and the read fails with the new
-  `ATCLIENT_ERR_LINE_UNENDING`: that connection must be closed (#745)
+  four times the limit: the read fails with the new
+  `ATCLIENT_ERR_LINE_UNENDING` and the connection is closed (#745)
 - fix: a line there is no memory to hold is read to its end and dropped
   in the same way. The read used to fail part-way through the line, and
   the next read returned the rest of it as if it were a message
+- fix: a read that fails part-way through a line, a timeout or a closed
+  connection included, fails with `ATCLIENT_ERR_LINE_UNENDING`
+- fix: `atclient_connection_read` returns the reply it read, without its
+  prompt and null terminated, and takes a NULL `value_len` as documented
+- fix: `atclient_connection_send`, `atclient_connection_read` and
+  `atclient_monitor_read` close their connection when a read fails, unless
+  the line was dropped as too long. A monitor read that times out before a
+  line starts is still an empty message
+- fix: the message of an `atclient_monitor_read` whose line could not be
+  parsed can be passed to `atclient_monitor_message_free`
 
 ## 0.4.4
 

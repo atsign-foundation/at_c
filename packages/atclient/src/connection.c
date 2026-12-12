@@ -392,6 +392,10 @@ int atclient_connection_send(atclient_connection *ctx, const unsigned char *src,
   ret = atclient_tls_socket_read(&ctx->_socket, &read_buf, &read_n, atclient_socket_read_until_char('\n'));
   if (ret != 0) {
     atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR, "Failed to read from the connection\n");
+    if (ret != ATCLIENT_ERR_LINE_TOO_LONG) {
+      // NOTE: after a failed read, other than a line dropped as too long, the connection takes no further command
+      atclient_connection_disconnect(ctx);
+    }
     goto exit;
   }
 
@@ -584,10 +588,14 @@ int atclient_connection_read(atclient_connection *ctx, unsigned char **value, si
   ret = atclient_tls_socket_read(&ctx->_socket, &read_buf, &read_n, atclient_socket_read_until_char('\n'));
   if (ret != 0) {
     atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR, "Failed to read from the connection\n");
+    if (ret != ATCLIENT_ERR_LINE_TOO_LONG) {
+      // NOTE: after a failed read, other than a line dropped as too long, the connection is read no further
+      atclient_connection_disconnect(ctx);
+    }
     goto exit;
   }
   size_t read_i = 0; // will store where the start of `<type>:` is (if happy path)
-  ret = atclient_utils_find_index_past_at_prompt(*value, *value_len, &read_i);
+  ret = atclient_utils_find_index_past_at_prompt(read_buf, read_n, &read_i);
   if (ret != 0) {
     atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR, "Failed to parse the result read from the connection\n");
     free(read_buf);
@@ -602,14 +610,16 @@ int atclient_connection_read(atclient_connection *ctx, unsigned char **value, si
   }
   memcpy(*value, read_buf + read_i, read_n);
   free(read_buf);
-  *value[read_n - 1] = '\0'; // null terminate the string
-  *value_len = read_n;
+  (*value)[read_n - 1] = '\0'; // null terminate the string
+  if (value_len != NULL) {
+    *value_len = read_n;
+  }
 
   /*
    * 5. Print debug log
    */
   if (atlogger_get_logging_level() >= ATLOGGER_LOGGING_LEVEL_DEBUG) {
-    atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_DEBUG, "\t%sRECV: %s\"%.*s\"%s\n", BMAG, HMAG, (int)*value_len, *value,
+    atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_DEBUG, "\t%sRECV: %s\"%.*s\"%s\n", BMAG, HMAG, (int)read_n, *value,
                  ATCLIENT_RESET);
   }
 
@@ -619,11 +629,12 @@ int atclient_connection_read(atclient_connection *ctx, unsigned char **value, si
   if (try_hooks && atclient_connection_hooks_is_post_read_initialized(ctx) && ctx->hooks->post_read != NULL) {
     ctx->hooks->_is_nested_call = true;
     atclient_connection_hook_params params;
+    size_t len_if_unasked = read_n;
     params.src = NULL;
     params.src_len = 0;
     params.recv = *value;
-    params.recv_size = *value_len;
-    params.recv_len = value_len;
+    params.recv_size = read_n;
+    params.recv_len = value_len != NULL ? value_len : &len_if_unasked;
     ret = ctx->hooks->post_read(&params);
     if (ctx->hooks != NULL) {
       ctx->hooks->_is_nested_call = false;
