@@ -18,7 +18,25 @@ extern "C" {
 
 #define ATCLIENT_MONITOR_BUFFER_LEN 4096 // max chunk size monitor can read at once
 
+// The longest line the client will hold from an atServer, counting its line ending. An atServer accepts nothing
+// longer than this (10240000 bytes), so a longer line is not one an atServer should send. A longer line is dropped,
+// not returned. Set it lower when building for a device short of memory, e.g. -DATCLIENT_SOCKET_READ_MAX_LEN=65536.
+#ifndef ATCLIENT_SOCKET_READ_MAX_LEN
+#define ATCLIENT_SOCKET_READ_MAX_LEN 10240000
+#endif
+
+// A line with no end is read, and dropped, up to this many times ATCLIENT_SOCKET_READ_MAX_LEN before the client gives
+// up on it.
+#ifndef ATCLIENT_SOCKET_READ_GIVE_UP_FACTOR
+#define ATCLIENT_SOCKET_READ_GIVE_UP_FACTOR 4
+#endif
+
 #define ATCLIENT_ERR_AT0015_KEY_NOT_FOUND -0x1980
+// A line longer than ATCLIENT_SOCKET_READ_MAX_LEN was dropped. The connection is at the start of the next line and
+// can still be used.
+#define ATCLIENT_ERR_LINE_TOO_LONG -0x1981
+// A line was abandoned before its end. The connection is part-way through that line and must be closed.
+#define ATCLIENT_ERR_LINE_UNENDING -0x1982
 
 #define ATCLIENT_DATA_TOKEN "data:"
 

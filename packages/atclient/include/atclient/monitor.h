@@ -24,8 +24,7 @@ enum atclient_monitor_message_type {
 
   // the following 3 enums help indicate what type of error occurred when reading from the monitor connection, you will
   // expect one of these enums along with a non-zero return value from atclient_monitor_read
-  ATCLIENT_MONITOR_ERROR_READ, // could be a read timeout or some other error, indicates the caller to access
-                               // `error_read` from the union
+  ATCLIENT_MONITOR_ERROR_READ, // the read failed, indicates the caller to access `error_read` from the union
   ATCLIENT_MONITOR_ERROR_PARSE_NOTIFICATION,
   ATCLIENT_MONITOR_ERROR_DECRYPT_NOTIFICATION,
 
@@ -33,9 +32,9 @@ enum atclient_monitor_message_type {
 
 // Represents error information when `ATCLIENT_MONITOR_ERROR_READ` is the message type given by atclient_monitor_read
 typedef struct {
-  int error_code; // if 0, then the connection should be disposed of immediately, as it is of no use anymore,
-                  // if MBEDTLS_ERR_SSL_TIMEOUT, then a read timeout occurred,
-                  // else if < 0, then an error occurred when reading from the SSL connection.
+  int error_code; // ATCLIENT_ERR_LINE_TOO_LONG: a line was dropped, and the connection can still be read.
+                  // Anything else, ATCLIENT_ERR_LINE_UNENDING (the read failed part-way through a line) included:
+                  // the monitor connection has been closed.
 } atclient_monitor_message_error_read;
 
 /**
@@ -139,7 +138,7 @@ int atclient_monitor_start(atclient *monitor_conn, const char *regex);
  * then call atclient_monitor_free use. This function populates the message struct with the notification, data response,
  * or error response read from the monitor connection.
  * @param hooks the hooks to use for the monitor connection, can be NULL if no hooks are needed
- * @return 0 on success, non-zero on error
+ * @return 0 on success, non-zero on error. A read that times out before a line starts is an empty message and returns 0
  *
  * @note Message may be a notification, a data response, or an error response, check the type field to determine which
  * data field to use

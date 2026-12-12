@@ -24,6 +24,7 @@ set(
   ${CMAKE_CURRENT_LIST_DIR}/src/connection.c
   ${CMAKE_CURRENT_LIST_DIR}/src/socket.c
   ${CMAKE_CURRENT_LIST_DIR}/src/socket_mbedtls.c
+  ${CMAKE_CURRENT_LIST_DIR}/src/socket_read_line.c
   ${CMAKE_CURRENT_LIST_DIR}/src/encryption_key_helpers.c
   ${CMAKE_CURRENT_LIST_DIR}/src/metadata.c
   ${CMAKE_CURRENT_LIST_DIR}/src/monitor.c
@@ -46,7 +47,7 @@ if(ESP_PLATFORM)
   add_atsdk_espidf_component(
     PACKAGE_NAME atclient
     PACKAGE_DESCRIPTION "Atsign technology client library"
-    PACKAGE_VERSION 0.4.4
+    PACKAGE_VERSION 0.4.5
     INCLUDE_DIR ${ATCLIENT_INCLUDE_DIR}
     PACKAGE_SOURCES ${ATCLIENT_SOURCES}
     DEPS mbedtls atchops json
@@ -57,7 +58,7 @@ endif()
 build_atsdk_package(
     PACKAGE_NAME atclient
     PACKAGE_DESCRIPTION "Atsign technology client library"
-    PACKAGE_VERSION 0.4.4
+    PACKAGE_VERSION 0.4.5
     PACKAGE_DIR ${CMAKE_CURRENT_SOURCE_DIR}
     INCLUDE_DIR ${ATCLIENT_INCLUDE_DIR}
     PACKAGE_SOURCES ${ATCLIENT_SOURCES}

@@ -8,6 +8,7 @@
 #include <atclient/atkeys.h>
 #include <atclient/connection.h>
 #include <atclient/connection_hooks.h>
+#include <atclient/constants.h>
 #include <atclient/socket.h>
 #include <atlogger/atlogger.h>
 #include <stdbool.h>
@@ -48,8 +49,10 @@ static struct {
   char late[256]; // a reply still on its way: lands once a read has timed out
   bool authenticated;
   bool slow_pkam; // the atServer takes longer than the read timeout to answer the next pkam:
+  bool slow_scan; // likewise for the next scan
   bool open;
   bool unreachable; // the network, or the atServer, is down: nothing connects
+  bool too_long;    // the next reply is longer than the client holds: it is read to its end and dropped
   int connects;
 } srv;
 
@@ -118,7 +121,11 @@ int atclient_tls_socket_write(struct atclient_tls_socket *socket, const unsigned
   } else if (is_verb(value, value_len, "noop:")) {
     srv_reply("data:ok", false);
   } else if (is_verb(value, value_len, "scan")) {
-    srv_reply("data:[\"public:signing_publickey@alice\"]", false);
+    srv_reply("data:[\"public:signing_publickey@alice\"]", srv.slow_scan);
+    srv.slow_scan = false;
+  } else if (is_verb(value, value_len, "lookup:")) {
+    srv_reply("data:a reply longer than the client holds", false);
+    srv.too_long = true;
   } else if (is_verb(value, value_len, "llookup:")) {
     // longer than the 64 bytes the caller below has room for
     srv_reply("data:0123456789012345678901234567890123456789012345678901234567890123456789", false);
@@ -135,6 +142,13 @@ int atclient_tls_socket_read(struct atclient_tls_socket *socket, unsigned char *
     return 1;
   }
   char *end = memchr(srv.rx, options.until_char, srv.rx_len);
+  if (end != NULL && srv.too_long) {
+    srv.too_long = false;
+    size_t dropped = (size_t)(end - srv.rx) + 1;
+    memmove(srv.rx, srv.rx + dropped, srv.rx_len - dropped);
+    srv.rx_len -= dropped;
+    return ATCLIENT_ERR_LINE_TOO_LONG;
+  }
   if (end == NULL) {
     // Nothing arrived within the read timeout. A reply that was on its way
     // lands after the client has given up on it.
@@ -257,6 +271,25 @@ int main(void) {
         "given a pre-write hook that reconnects, when @alice sends a command after a failed authentication, then it is "
         "sent on a new connection and reads its own reply");
   check(srv.connects == connects_before + 1, "and one new connection was made");
+
+  printf("\n--- the atServer is slower than the read timeout to answer a command\n");
+  srv.slow_scan = true;
+  connects_before = srv.connects;
+  check(send("scan\r\n", reply, sizeof(reply)) != 0,
+        "when the atServer's reply to a command doesn't arrive in time, then the send fails");
+  check(!srv.open, "and the connection it was sent on is closed");
+  check(send("scan\r\n", reply, sizeof(reply)) == 0 && strcmp(reply, "data:[\"public:signing_publickey@alice\"]") == 0,
+        "and her next command is sent on a new connection and reads its own reply");
+  check(srv.connects == connects_before + 1, "and one new connection was made");
+
+  printf("\n--- a reply is longer than the client holds\n");
+  connects_before = srv.connects;
+  check(send("lookup:huge@alice\r\n", reply, sizeof(reply)) == ATCLIENT_ERR_LINE_TOO_LONG,
+        "when a reply is longer than the client holds, then the send fails as too long");
+  check(srv.open, "and the connection it was sent on stays open");
+  check(send("scan\r\n", reply, sizeof(reply)) == 0 && strcmp(reply, "data:[\"public:signing_publickey@alice\"]") == 0,
+        "and her next command reads its own reply on that connection");
+  check(srv.connects == connects_before, "and no new connection was made");
 
   printf("\n--- the reconnect in her hook fails\n");
   atclient_connection_disconnect(&client.atserver_connection);

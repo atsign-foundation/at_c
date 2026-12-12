@@ -129,6 +129,10 @@ int atclient_monitor_read(atclient *monitor_conn, atclient *atclient, atclient_m
     message->error_read.error_code = ret;
     free(buffer);
     atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_DEBUG, "Error: monitor exited with code %d\n", ret);
+    if (ret != ATCLIENT_ERR_LINE_TOO_LONG) {
+      // NOTE: after a failed read, other than a line dropped as too long, the connection is read no further
+      atclient_connection_disconnect(&monitor_conn->atserver_connection);
+    }
     return ret;
   }
 
@@ -145,6 +149,7 @@ int atclient_monitor_read(atclient *monitor_conn, atclient *atclient, atclient_m
       atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_DEBUG, "Failed to parse atserver message\n");
       free(buffer);
       free(message->atserver_message);
+      message->atserver_message = NULL;
       return 1;
     }
     memcpy(message->atserver_message, &temp_message, sizeof(struct atserver_message));

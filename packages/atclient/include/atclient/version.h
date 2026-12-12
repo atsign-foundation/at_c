@@ -4,7 +4,7 @@
 extern "C" {
 #endif
 
-#define ATCLIENT_ATSDK_VERSION "0.4.4"
+#define ATCLIENT_ATSDK_VERSION "0.4.5"
 
 #ifdef __cplusplus
 }
