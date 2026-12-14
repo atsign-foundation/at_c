@@ -137,6 +137,17 @@ int main(void) {
   check("and the next line is read whole", ret == 0 && is_data(&message, "ok"));
   atclient_monitor_message_free(&message);
 
+  // What a monitor finds when it starts: the prompt which ended the last reply, and no notification yet
+  srv_send("@alice@data:first\n", strlen("@alice@"));
+  ret = monitor_read(&message);
+  check("A read that times out after only the prompt is an empty message",
+        ret == 0 && message.type == ATCLIENT_MONITOR_MESSAGE_TYPE_EMPTY);
+  check("and leaves the connection open", srv.open);
+  atclient_monitor_message_free(&message);
+  ret = monitor_read(&message);
+  check("and the line after the prompt is read whole", ret == 0 && is_data(&message, "first"));
+  atclient_monitor_message_free(&message);
+
   const char *cut = "data:first-part-of-a-line-data:tail\n";
   srv_send(cut, strlen("data:first-part-of-a-line-"));
   ret = monitor_read(&message);
