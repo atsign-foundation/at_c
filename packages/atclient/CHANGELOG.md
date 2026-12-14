@@ -1,3 +1,13 @@
+## 0.4.6
+
+- fix: `atclient_tls_socket_write` returns the error when a write fails for
+  good, as on a connection that has been reset. It used to try the same
+  write again for ever, using a whole core (#750)
+- fix: a read that fails after only the atServer's prompt fails with the
+  read's own error, not `ATCLIENT_ERR_LINE_UNENDING`. A monitor read that
+  times out before its first notification is an empty message again, and
+  the monitor stays open (#751)
+
 ## 0.4.5
 
 - fix: the client holds no line from the atServer longer than
