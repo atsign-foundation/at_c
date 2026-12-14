@@ -216,8 +216,12 @@ int atclient_tls_socket_disconnect(struct atclient_tls_socket *socket) {
 }
 
 static bool should_continue_write(size_t pos, size_t len, int ret) {
-  return pos < len || ret == MBEDTLS_ERR_SSL_WANT_READ || ret == MBEDTLS_ERR_SSL_WANT_WRITE ||
-         ret == MBEDTLS_ERR_SSL_ASYNC_IN_PROGRESS || ret == MBEDTLS_ERR_SSL_CRYPTO_IN_PROGRESS;
+  // A hard error ends the write: retrying it would fail the same way for ever
+  if (ret == MBEDTLS_ERR_SSL_WANT_READ || ret == MBEDTLS_ERR_SSL_WANT_WRITE ||
+      ret == MBEDTLS_ERR_SSL_ASYNC_IN_PROGRESS || ret == MBEDTLS_ERR_SSL_CRYPTO_IN_PROGRESS) {
+    return true;
+  }
+  return ret == 0 && pos < len;
 }
 int atclient_tls_socket_write(struct atclient_tls_socket *socket, const unsigned char *value, size_t value_len) {
   if (socket == NULL) {
