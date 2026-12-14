@@ -15,7 +15,7 @@ extern "C" {
  *
  * @return 1 when a byte was read, 0 when there is none yet and the read should be tried again, and any other value
  * when the read failed: atclient_socket_read_line stops, and returns that value if no byte of the line had been read,
- * ATCLIENT_ERR_LINE_UNENDING otherwise
+ * or only the prompt before it, ATCLIENT_ERR_LINE_UNENDING otherwise
  */
 typedef int (*atclient_socket_read_byte_fn)(void *ctx, unsigned char *byte);
 
@@ -28,6 +28,11 @@ typedef int (*atclient_socket_read_byte_fn)(void *ctx, unsigned char *byte);
  * and ATCLIENT_ERR_LINE_UNENDING is returned: the connection is then part-way through a line and must be closed. A
  * read_byte failure after part of a line has been read also returns ATCLIENT_ERR_LINE_UNENDING.
  *
+ * An atServer ends each reply with its prompt for an authenticated connection ("@alice@"), and the next line follows
+ * that prompt whenever it comes. When read_byte fails after that prompt and nothing more, none of the next line has
+ * been read: the prompt is thrown away, what read_byte failed with is returned, and the connection is at the start of
+ * a line.
+ *
  * @param read_byte Reads one byte from the connection
  * @param ctx Passed to read_byte
  * @param until_char The character which ends a line
@@ -37,7 +42,7 @@ typedef int (*atclient_socket_read_byte_fn)(void *ctx, unsigned char *byte);
  * @param value_len Set to the length of the line, counting its until_char. Left alone on failure. May be NULL
  *
  * @return 0 on success, ATCLIENT_ERR_LINE_TOO_LONG, ATCLIENT_ERR_LINE_UNENDING, or what read_byte failed with before
- * the line started
+ * the line started, a prompt before it or not
  */
 int atclient_socket_read_line(atclient_socket_read_byte_fn read_byte, void *ctx, char until_char, size_t max_len,
                               unsigned char **value, size_t *value_len);

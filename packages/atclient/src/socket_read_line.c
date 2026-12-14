@@ -4,11 +4,18 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define TAG "atclient_socket_read_line"
 
 // The buffer grows by this much at a time
 #define READ_BLOCK_LEN 4096
+
+// Whether |bytes| is an atServer's prompt for an authenticated connection, and nothing else: "@alice@"
+static bool is_prompt(const unsigned char *bytes, size_t len) {
+  return bytes != NULL && len >= 3 && bytes[0] == '@' && bytes[len - 1] == '@' &&
+         memchr(bytes + 1, '@', len - 2) == NULL;
+}
 
 int atclient_socket_read_line(atclient_socket_read_byte_fn read_byte, void *ctx, char until_char, size_t max_len,
                               unsigned char **value, size_t *value_len) {
@@ -27,8 +34,11 @@ int atclient_socket_read_line(atclient_socket_read_byte_fn read_byte, void *ctx,
       continue;
     }
     if (ret != 1) {
+      // An atServer ends each reply with a prompt, which the next line then follows. A read which has only that
+      // prompt has read none of the next line, and the connection is at the start of it
+      const bool in_a_line = len > 0 && !(!dropping && is_prompt(recv, len));
       free(recv);
-      if (len > 0) {
+      if (in_a_line) {
         atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR,
                      "A read failed (%d) after %zu bytes of a line: the connection must be closed\n", ret, len);
         return ATCLIENT_ERR_LINE_UNENDING;

@@ -148,6 +148,29 @@ static void a_failed_read_fails_the_line_read(void) {
   }
 }
 
+// An atServer's prompt comes at the end of a reply, and the next line follows it whenever that line is sent
+static void a_prompt_alone_is_not_part_of_a_line(void) {
+  const char *after_prompt = "@alice@notification: later\n";
+  struct script s = {(const unsigned char *)after_prompt, strlen("@alice@"), 0, 0, 0};
+  unsigned char *value = NULL;
+  size_t value_len = 0;
+  int ret = atclient_socket_read_line(script_read_byte, &s, '\n', MAX_LEN, &value, &value_len);
+  check("A read failing after only a prompt fails with what the connection's read failed with", ret == TIMED_OUT);
+  check("and returns no line", value == NULL && value_len == 0);
+  s.len = strlen(after_prompt);
+  expect_line("and the next read returns the line after the prompt, whole", &s,
+              (const unsigned char *)"notification: later\n", 20);
+
+  // part of a prompt, an unauthenticated connection's prompt, and a prompt with the start of a line after it
+  const char *cut[] = {"@", "@ali", "@@", "@alice@n", "@alice@bob@"};
+  for (size_t i = 0; i < sizeof(cut) / sizeof(cut[0]); i++) {
+    struct script c = {(const unsigned char *)cut[i], strlen(cut[i]), 0, 0, 0};
+    ret = atclient_socket_read_line(script_read_byte, &c, '\n', MAX_LEN, NULL, NULL);
+    check("A read failing after anything but a whole prompt and nothing more fails as unending",
+          ret == ATCLIENT_ERR_LINE_UNENDING);
+  }
+}
+
 static void a_line_can_be_read_and_thrown_away(void) {
   const char *text = "data:unwanted\ndata:wanted\n";
   struct script s = {(const unsigned char *)text, strlen(text), 0, 0, 0};
@@ -168,6 +191,7 @@ int main(void) {
   a_line_over_the_limit_is_dropped_and_the_next_line_is_read();
   a_line_with_no_end_is_given_up_on();
   a_failed_read_fails_the_line_read();
+  a_prompt_alone_is_not_part_of_a_line();
   a_line_can_be_read_and_thrown_away();
   the_default_limit_is_the_atservers();
   if (failures > 0) {
