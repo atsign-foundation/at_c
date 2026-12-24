@@ -338,7 +338,7 @@ int atclient_atkey_to_string(const atclient_atkey *atkey, char **atkeystr) {
 
   // ensure all key types have shared_by set. Except, reserved keys can sometimes not have shared by
   if (atkey_type != ATCLIENT_ATKEY_TYPE_RESERVED_KEY &&
-      (!atclient_atkey_is_shared_by_initialized(atkey) || strlen(atkey->shared_by)) <= 0) {
+      (!atclient_atkey_is_shared_by_initialized(atkey) || strlen(atkey->shared_by) <= 0)) {
     atlogger_log(TAG, ATLOGGER_LOGGING_LEVEL_ERROR,
                  "atkey->shared_by is not initialized or strlen(atkey->shared_by) <= 0. AtKey is incomplete.\n");
     return ret;
