@@ -28,6 +28,10 @@ static bool atclient_connection_is_port_initialized(const atclient_connection *c
 static int atclient_connection_set_port(atclient_connection *ctx, const uint16_t port);
 static void atclient_connection_unset_port(atclient_connection *ctx);
 
+// Evaluated immediately before each hook call: a hook may enable or disable
+// hooks, so a value computed before an earlier hook may be stale.
+static bool atclient_connection_should_try_hooks(atclient_connection *ctx);
+
 void atclient_connection_init(atclient_connection *ctx, atclient_connection_type type) {
   memset(ctx, 0, sizeof(atclient_connection));
   ctx->type = type;
@@ -175,8 +179,8 @@ int atclient_connection_write(atclient_connection *ctx, const unsigned char *val
   /*
    * 2. Call pre_write hook, if it exists
    */
-  bool try_hooks = atclient_connection_hooks_is_enabled(ctx) && ctx->hooks != NULL && !ctx->hooks->_is_nested_call;
-  if (try_hooks && atclient_connection_hooks_is_pre_write_initialized(ctx) && ctx->hooks->pre_write != NULL) {
+  if (atclient_connection_should_try_hooks(ctx) && atclient_connection_hooks_is_pre_write_initialized(ctx) &&
+      ctx->hooks->pre_write != NULL) {
     ctx->hooks->_is_nested_call = true;
     atclient_connection_hook_params params;
     params.src = (unsigned char *)value;
@@ -222,7 +226,8 @@ int atclient_connection_write(atclient_connection *ctx, const unsigned char *val
   /*
    * 4. Call hooks, if they exist
    */
-  if (try_hooks && atclient_connection_hooks_is_post_write_initialized(ctx) && ctx->hooks->post_write != NULL) {
+  if (atclient_connection_should_try_hooks(ctx) && atclient_connection_hooks_is_post_write_initialized(ctx) &&
+      ctx->hooks->post_write != NULL) {
     ctx->hooks->_is_nested_call = true;
     atclient_connection_hook_params params;
     params.src = (unsigned char *)value;
@@ -272,8 +277,7 @@ int atclient_connection_send(atclient_connection *ctx, const unsigned char *src,
    * Before the connection is checked: a pre_send hook that reconnects is how
    * a connection that has been closed gets opened again.
    */
-  bool try_hooks = atclient_connection_hooks_is_enabled(ctx) && !ctx->hooks->_is_nested_call;
-  if (try_hooks && atclient_connection_hooks_is_pre_write_initialized(ctx)) {
+  if (atclient_connection_should_try_hooks(ctx) && atclient_connection_hooks_is_pre_write_initialized(ctx)) {
     ctx->hooks->_is_nested_call = true;
     atclient_connection_hook_params params;
     params.src = (unsigned char *)src;
@@ -329,7 +333,7 @@ int atclient_connection_send(atclient_connection *ctx, const unsigned char *src,
   /*
    * 6. Call post_send hook, if it exists
    */
-  if (try_hooks && atclient_connection_hooks_is_post_write_initialized(ctx)) {
+  if (atclient_connection_should_try_hooks(ctx) && atclient_connection_hooks_is_post_write_initialized(ctx)) {
     ctx->hooks->_is_nested_call = true;
     atclient_connection_hook_params params;
     params.src = (unsigned char *)src;
@@ -360,7 +364,7 @@ int atclient_connection_send(atclient_connection *ctx, const unsigned char *src,
    * 8. Run pre read hook, if it exists
    */
   memset(recv, 0, sizeof(unsigned char) * recv_size);
-  if (try_hooks && atclient_connection_hooks_is_pre_read_initialized(ctx)) {
+  if (atclient_connection_should_try_hooks(ctx) && atclient_connection_hooks_is_pre_read_initialized(ctx)) {
     ctx->hooks->_is_nested_call = true;
     atclient_connection_hook_params params;
     params.src = (unsigned char *)src;
@@ -426,7 +430,7 @@ int atclient_connection_send(atclient_connection *ctx, const unsigned char *src,
   /*
    * 10. Run post read hook, if it exists
    */
-  if (try_hooks && atclient_connection_hooks_is_post_read_initialized(ctx)) {
+  if (atclient_connection_should_try_hooks(ctx) && atclient_connection_hooks_is_post_read_initialized(ctx)) {
     ctx->hooks->_is_nested_call = true;
     atclient_connection_hook_params params;
     params.src = (unsigned char *)src;
@@ -561,8 +565,8 @@ int atclient_connection_read(atclient_connection *ctx, unsigned char **value, si
   /*
    * 3. Call pre_read hook, if it exists
    */
-  bool try_hooks = atclient_connection_hooks_is_enabled(ctx) && ctx->hooks != NULL && !ctx->hooks->_is_nested_call;
-  if (try_hooks && atclient_connection_hooks_is_pre_read_initialized(ctx) && ctx->hooks->pre_read != NULL) {
+  if (atclient_connection_should_try_hooks(ctx) && atclient_connection_hooks_is_pre_read_initialized(ctx) &&
+      ctx->hooks->pre_read != NULL) {
     ctx->hooks->_is_nested_call = true;
     atclient_connection_hook_params params;
     params.src = NULL;
@@ -626,7 +630,8 @@ int atclient_connection_read(atclient_connection *ctx, unsigned char **value, si
   /*
    * 7. Call post_read hook, if it exists
    */
-  if (try_hooks && atclient_connection_hooks_is_post_read_initialized(ctx) && ctx->hooks->post_read != NULL) {
+  if (atclient_connection_should_try_hooks(ctx) && atclient_connection_hooks_is_post_read_initialized(ctx) &&
+      ctx->hooks->post_read != NULL) {
     ctx->hooks->_is_nested_call = true;
     atclient_connection_hook_params params;
     size_t len_if_unasked = read_n;
@@ -664,6 +669,10 @@ static void atclient_connection_set_is_connection_enabled(atclient_connection *c
 
 static bool atclient_connection_is_connection_enabled(const atclient_connection *ctx) {
   return ctx->_is_connection_enabled;
+}
+
+static bool atclient_connection_should_try_hooks(atclient_connection *ctx) {
+  return atclient_connection_hooks_is_enabled(ctx) && ctx->hooks != NULL && !ctx->hooks->_is_nested_call;
 }
 
 static void atclient_connection_enable_connection(atclient_connection *ctx) {
