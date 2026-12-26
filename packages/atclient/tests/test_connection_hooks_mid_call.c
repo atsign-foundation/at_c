@@ -59,7 +59,15 @@ int atclient_tls_socket_write(struct atclient_tls_socket *socket, const unsigned
   (void)socket;
   (void)value;
   (void)value_len;
-  return srv.open ? 0 : 1;
+  if (!srv.open) {
+    return 1;
+  }
+  const char *reply = "data:ok\n@";
+  if (srv.rx_len + strlen(reply) <= sizeof(srv.rx)) {
+    memcpy(srv.rx + srv.rx_len, reply, strlen(reply));
+    srv.rx_len += strlen(reply);
+  }
+  return 0;
 }
 int atclient_tls_socket_read(struct atclient_tls_socket *socket, unsigned char **value, size_t *value_len,
                              const struct atclient_socket_read_options options) {
@@ -141,7 +149,7 @@ int main(void) {
     return 1;
   }
 
-  // Both hooks of a write run when nothing changes them mid-call
+  // Install a pre_write hook that disables hooks
   int ret = atclient_connection_hooks_enable(&conn);
   if (ret == 0) {
     ret = atclient_connection_hooks_set(&conn, ATCLIENT_CONNECTION_HOOK_TYPE_PRE_WRITE, disabling_pre_write_hook);
@@ -172,6 +180,24 @@ int main(void) {
   }
   check(write_line() == 0, "write succeeds after its pre_write hook replaced the hooks");
   check(post_write_calls == 1, "the post_write hook installed mid-call ran");
+
+  // send, where the reconnect hooks live, has four more hook sites after its
+  // pre_write hook: post_write, pre_read and post_read all survive a hook
+  // that disables hooks
+  ret = atclient_connection_hooks_enable(&conn);
+  if (ret == 0) {
+    ret = atclient_connection_hooks_set(&conn, ATCLIENT_CONNECTION_HOOK_TYPE_PRE_WRITE, disabling_pre_write_hook);
+  }
+  if (ret != 0) {
+    printf("FAIL: test setup (send hooks)\n");
+    return 1;
+  }
+  unsigned char recv[64];
+  size_t recv_len = 0;
+  memset(recv, 0, sizeof(recv));
+  check(atclient_connection_send(&conn, (const unsigned char *)"noop:0\r\n", 8, recv, sizeof(recv), &recv_len) == 0,
+        "send succeeds after its pre_write hook disabled hooks");
+  check(conn.hooks == NULL, "hooks are gone after send's hook disabled them");
 
   atclient_connection_disconnect(&conn);
   atclient_connection_free(&conn);
