@@ -1,3 +1,13 @@
+## 0.4.7
+
+- fix: whether a connection's hooks can run is re-evaluated at every hook
+  site. A hook that disabled or replaced its connection's hooks mid-call
+  left the rest of that call using the freed hooks; now the call carries
+  on without them, or with the new ones (#758)
+- fix: a misplaced parenthesis in `atclient_atkey_to_string`'s `shared_by`
+  check, found by clang-tidy. No behaviour change: both forms reduce to
+  the same test on every reachable path (#756)
+
 ## 0.4.6
 
 - fix: `atclient_tls_socket_write` returns the error when a write fails for
