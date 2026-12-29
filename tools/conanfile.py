@@ -8,7 +8,7 @@ from conan.tools.files import get
 
 class at_cRecipe(ConanFile):
     name = "at_c"
-    version = "0.4.6"
+    version = "0.4.7"
     package_type = "library"
 
     # Optional metadata
